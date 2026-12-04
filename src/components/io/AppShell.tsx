@@ -11,7 +11,7 @@ import { useAdmin, DemoProfileSelector, DemoTeamProvider } from "./AdminProvider
 import { WorkspaceProvider } from "./WorkspaceStore";
 
 /** Three clearly separate places:
- *  - Visitors: Try it, How it works, See the demo, Sign in.
+ *  - Visitors: How it works, See the demo, Sign in.
  *  - The product (signed in): My work, Jobs, Admin (admins only), How it works.
  *  - The demo (/demo/…): the same screens on a fictional company, with a yellow Demo bar and Exit demo. */
 export function AppShell() {
@@ -148,7 +148,6 @@ function Shell({ inDemo, path }: { inDemo: boolean; path: string }) {
                   </>
                 ) : (
                   <>
-                    <Link to="/try">Try it</Link>
                     <Link to="/glossary">How it works</Link>
                   </>
                 )}

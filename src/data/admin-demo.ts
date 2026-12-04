@@ -6,7 +6,8 @@ export const demoPeople:Person[]=[
  {id:'daniel',user_id:null,name:'Daniel Okafor',email:'daniel@example.test',roles:['hiring_manager','sme'],status:'active',last_active:null},
  {id:'priya',user_id:null,name:'Priya Shah',email:'priya@example.test',roles:['sme'],status:'active',last_active:null},
  {id:'lena',user_id:null,name:'Lena Park',email:'lena@example.test',roles:['rater'],status:'active',last_active:null},
- {id:'grace',user_id:null,name:'Grace Owens',email:'grace@example.test',roles:['hiring_manager','sme'],status:'active',last_active:null},
+ {id:'elena',user_id:null,name:'Elena Ruiz',email:'elena@example.test',roles:['hiring_manager','sme'],status:'active',last_active:null},
+ {id:'jordan',user_id:null,name:'Jordan Lee',email:'jordan@example.test',roles:['sme'],status:'active',last_active:null},
  {id:'sam',user_id:null,name:'Sam Ortiz',email:'sam@example.test',roles:['rater'],status:'active',last_active:null},
 ];
 export const demoAssignments:Assignment[]=[

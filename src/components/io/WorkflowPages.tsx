@@ -1,14 +1,13 @@
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
 import { ArrowRight, CheckCircle2, Circle, Lock, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { searchOccupations } from "@/lib/onet.functions";
 import { currentStep, newJob, ROLE_LABEL, STEPS, stepStates, type Job, type Member, type StepId, type Task, type TeamRole } from "@/lib/workflow";
 import { useAdmin } from "./AdminProvider";
 import { useWorkspace } from "./WorkspaceStore";
-import { AnalysisStep, CandidatesStep, DecisionStep, DescriptionStep, PlanStep, ScoringStep, TestStep } from "./WorkflowSteps";
+import { CandidatesStep, DecisionStep, PlanStep, ScoringStep, TestStep } from "./WorkflowSteps";
+import { AnalysisStep, DescriptionStep, InterviewsStep, MatchStep, ReviewStep } from "./JobAnalysisSteps";
 
 /* ---------- links that stay inside the demo or the product ---------- */
 export function WorkLink({ children, className }: { children: ReactNode; className?: string }) {
@@ -81,9 +80,6 @@ function Gate({ children }: { children: ReactNode }) {
       <div className="flex flex-wrap gap-3">
         <Button asChild>
           <Link to="/demo">See the demo</Link>
-        </Button>
-        <Button asChild variant="outline">
-          <Link to="/try">Try a quick test plan</Link>
         </Button>
       </div>
     </section>
@@ -206,7 +202,7 @@ function JobsInner() {
           <h1>
             Jobs<span className="title-period">.</span>
           </h1>
-          <p>Every job follows the same seven steps, from job description to decision.</p>
+          <p>Every job follows the same steps: a job analysis from your own job description and experts, then the hiring test, then the hire.</p>
         </div>
         {mayCreate && !adding && (
           <Button size="lg" onClick={() => setAdding(true)}>
@@ -234,13 +230,13 @@ function JobsInner() {
                 {j.fictional ? " · fictional" : ""}
               </p>
               <h3>{j.title}</h3>
-              <ol className="flow-mini-steps" aria-label={`${done} of 7 steps done`}>
+              <ol className="flow-mini-steps" aria-label={`${done} of ${STEPS.length} steps done`}>
                 {states.map((s) => (
                   <li key={s.id} className={s.done ? "is-done" : s.id === now.id ? "is-now" : ""} title={STEPS.find((x) => x.id === s.id)!.name} />
                 ))}
               </ol>
               <p className="text-sm">
-                <strong>Now:</strong> Step {now.n}, {now.name.toLowerCase()} · {done} of 7 done
+                <strong>Now:</strong> Step {now.n}, {now.name.toLowerCase()} · {done} of {STEPS.length} done
               </p>
               <p className="text-sm text-muted-foreground">{mine ? `You: ${mine.roles.map((r) => ROLE_LABEL[r]).join(", ")}` : "You're not on this job's team"}</p>
               <JobLink jobId={j.id} className="flow-job-open">
@@ -257,34 +253,15 @@ function JobsInner() {
 function NewJob({ onClose }: { onClose: () => void }) {
   const ws = useWorkspace();
   const go = useGoJob();
-  const search = useServerFn(searchOccupations);
   const [title, setTitle] = useState(""),
     [org, setOrg] = useState(""),
-    [matches, setMatches] = useState<{ code: string; title: string }[]>([]),
-    [onet, setOnet] = useState<{ code: string; title: string } | null>(null),
-    [busy, setBusy] = useState(false),
     [error, setError] = useState("");
-  async function find() {
-    if (title.trim().length < 2) return setError("Type a job title first.");
-    setBusy(true);
-    setError("");
-    try {
-      const r = await search({ data: { keyword: title } });
-      setMatches(r.matches.slice(0, 5));
-      setOnet(r.matches[0] ?? null);
-      if (!r.matches.length) setError(r.notice || "No O*NET match. Try a more common title.");
-    } catch {
-      setError("O*NET search failed. Try again.");
-    } finally {
-      setBusy(false);
-    }
-  }
   function create() {
     if (!title.trim() || !org.trim()) return setError("Add a job title and organization.");
     const me = ws.me!;
     const id = crypto.randomUUID();
     ws.createJob(
-      newJob({ id, title: title.trim(), organization: org.trim(), onet, team: [{ id: me.id, name: me.name, email: me.email, roles: ["builder", "hr"] }], now: new Date().toISOString(), fictional: ws.mode === "demo" }),
+      newJob({ id, title: title.trim(), organization: org.trim(), onet: null, team: [{ id: me.id, name: me.name, email: me.email, roles: ["builder", "hr"] }], now: new Date().toISOString(), fictional: ws.mode === "demo" }),
     );
     onClose();
     void go(id, "description");
@@ -300,29 +277,15 @@ function NewJob({ onClose }: { onClose: () => void }) {
       <h2 className="flow-h2">New job</h2>
       <div className="grid gap-4 sm:grid-cols-2">
         <label>
-          Job title
-          <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Patient Access Representative" required />
+          Job title, as your company uses it
+          <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Client Onboarding Project Manager" required />
         </label>
         <label>
           Organization
           <Input value={org} onChange={(e) => setOrg(e.target.value)} required />
         </label>
       </div>
-      <div className="flex flex-wrap items-center gap-3 mt-4">
-        <Button type="button" variant="outline" onClick={() => void find()} disabled={busy}>
-          {busy ? "Searching O*NET…" : "Match to O*NET"}
-        </Button>
-        {matches.length > 0 && (
-          <select aria-label="O*NET occupation" className="flow-select" value={onet?.code ?? ""} onChange={(e) => setOnet(matches.find((m) => m.code === e.target.value) ?? null)}>
-            {matches.map((m) => (
-              <option key={m.code} value={m.code}>
-                {m.title} ({m.code})
-              </option>
-            ))}
-          </select>
-        )}
-      </div>
-      <p className="text-sm text-muted-foreground mt-2">You can change the O*NET match later in job analysis. You'll add the team on the job page.</p>
+      <p className="text-sm text-muted-foreground mt-2">Next you'll upload the current job description. The job is matched to O*NET later, from its own tasks.</p>
       {error && <p className="text-sm text-destructive mt-2">{error}</p>}
       <div className="flex gap-3 mt-5">
         <Button type="submit">
@@ -393,7 +356,7 @@ function JobInner({ jobId, step }: { jobId: string; step?: StepId | undefined })
         <div className="flow-main">
           <div className="flow-step-head">
             <p className="eyebrow text-pink-ink">
-              Step {info.n} of 7{state.done ? " · done" : ""}
+              {info.phase} · Step {info.n} of {STEPS.length}{state.done ? " · done" : ""}
             </p>
             <h2>{info.name}</h2>
             <p>{info.what}</p>
@@ -401,6 +364,9 @@ function JobInner({ jobId, step }: { jobId: string; step?: StepId | undefined })
             {state.locked && <p className="flow-locked">Not open yet. {state.needs} You can look, but nothing can be changed here until then.</p>}
           </div>
           {active === "description" && <DescriptionStep {...props} />}
+          {active === "review" && <ReviewStep {...props} />}
+          {active === "interviews" && <InterviewsStep {...props} />}
+          {active === "match" && <MatchStep {...props} />}
           {active === "analysis" && <AnalysisStep {...props} />}
           {active === "plan" && <PlanStep {...props} />}
           {active === "test" && <TestStep {...props} />}
